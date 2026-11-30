@@ -1,0 +1,16 @@
+[Unit]
+Description=Creations website
+After=creations-api.service
+Requires=creations-api.service
+
+[Container]
+ContainerName=creations-web
+Image=localhost/creations-web:latest
+Network=creations.network
+PublishPort=80:80
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

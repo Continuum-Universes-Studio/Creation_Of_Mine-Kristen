@@ -215,6 +215,9 @@ const routes = new Hono();
 routes.route("/", app);
 routes.route("/api", app);
 
-serve({ fetch: routes.fetch, hostname: "127.0.0.1", port: 3000 }, () => {
-  console.log("API listening on http://127.0.0.1:3000");
+const host = process.env.HOST ?? "127.0.0.1";
+const port = Number(process.env.PORT ?? 8181);
+
+serve({ fetch: routes.fetch, hostname: host, port }, () => {
+  console.log(`API listening on http://${host}:${port}`);
 });

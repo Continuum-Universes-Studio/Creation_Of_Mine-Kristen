@@ -1,0 +1,22 @@
+[Unit]
+Description=Creations API
+After=creations-postgres.service
+Requires=creations-postgres.service
+
+[Container]
+ContainerName=creations-api
+Image=localhost/creations-api:latest
+Network=creations.network
+EnvironmentFile=/etc/creations/creations.env
+Environment=HOST=0.0.0.0
+Environment=PORT=8181
+HealthCmd=node -e "fetch('http://127.0.0.1:8181/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
