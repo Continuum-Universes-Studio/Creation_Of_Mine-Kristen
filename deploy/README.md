@@ -1,50 +1,87 @@
-# Rootful Podman Quadlet
+# openSUSE Tumbleweed deployment
 
-These units run the site, API, and PostgreSQL as rootful system services. Caddy listens on host port 80. PostgreSQL is only reachable on the private `creations` Podman network.
+The React frontend runs in `creations-web` on `127.0.0.1:5173`. The API backend runs in `creations-api` on `127.0.0.1:8181`, and PostgreSQL stays on the private Podman network. The existing host Apache vhost proxies to both services and keeps its HTTP ACME document root at `/srv/www/vhosts/ai.continuum-universes.com`.
 
 ## Install
 
-Run from the repository root on the server (with Podman and systemd installed):
+Run from the repository root:
 
 ```sh
-sudo install -d -m 0750 /etc/containers/systemd /etc/creations
-sudo install -m 0640 deploy/creations.env.example /etc/creations/creations.env
-sudoedit /etc/creations/creations.env
+sudo install -d -m 0750 /etc/containers/systemd /etc/secrets.d/creations-of-mine
+sudo install -d -m 0755 /srv/containers/data/creations-of-mine/assets
+sudo install -d -m 0700 /srv/containers/data/creations-of-mine/postgres
+sudo cp -an assets/. /srv/containers/data/creations-of-mine/assets/
+sudoedit /etc/secrets.d/creations-of-mine/api.env
 ```
 
-Generate secrets with `openssl rand -hex 32`. Set the PostgreSQL password in both `POSTGRES_PASSWORD` and `DATABASE_URL`, and choose a separate `ADMIN_PASSWORD`. Hex secrets are safe to place directly in the database URL. Keep the env file readable only by root.
+Both the API and PostgreSQL containers read `/etc/secrets.d/creations-of-mine/api.env`. Use unquoted `KEY=value` lines; Podman preserves quote characters in env-file values. Set the `DATABASE_URL` hostname to `creations-db`, the PostgreSQL container name, and keep its user, database, and password consistent with `POSTGRES_USER`, `POSTGRES_DB`, and `POSTGRES_PASSWORD`. `deploy/creations.env.example` lists the required variables.
 
-Build both local images from the repository root:
+The web container mounts persistent pictures at `/site/data/assets`. Its Node server serves files from there when present and serves the compiled React JavaScript and CSS from `/site/dist/assets`.
+
+Build the API and React web images:
 
 ```sh
 sudo podman build -f Containerfile --target api -t localhost/creations-api:latest .
 sudo podman build -f Containerfile --target web -t localhost/creations-web:latest .
 ```
 
-Install the Quadlet definitions and have systemd generate their services:
+If PostgreSQL still uses the old `creations-db` named volume, migrate it before starting the updated API Quadlet:
 
 ```sh
-sudo install -m 0644 deploy/quadlet/* /etc/containers/systemd/
-sudo systemctl daemon-reload
-sudo systemctl enable --now creations-web.service
+sudo systemctl stop creations-api.service creations-postgres.service
+sudo podman run --rm --user 0 \
+  -v creations-db:/from:ro \
+  -v /srv/containers/data/creations-of-mine/postgres:/to:Z \
+  docker.io/library/postgres:17-alpine \
+  sh -c 'cp -a /from/. /to/'
+sudo rm -f /etc/containers/systemd/creations-db.volume
 ```
 
-The API container runs the existing idempotent setup script before starting the server. It creates the database tables and seeds the initial content and admin account on first boot. Later boots retain content and only create missing setup data.
+Keep the old volume until the new database is verified and backed up.
+
+Update the existing Apache vhost. Its port 80 ACME root remains at `/srv/www/vhosts/ai.continuum-universes.com`; HTTPS proxies `/` to the web container and `/api/` to the API container.
+
+```sh
+sudo a2enmod proxy proxy_http rewrite headers ssl
+sudo install -m 0644 deploy/apache/creations-of-mine.com.conf /etc/apache2/vhosts.d/creations-of-mine.com.conf
+sudo install -m 0644 deploy/quadlet/creations-api.container /etc/containers/systemd/
+sudo install -m 0644 deploy/quadlet/creations-postgres.container /etc/containers/systemd/
+sudo install -m 0644 deploy/quadlet/creations-web.container /etc/containers/systemd/
+sudo install -m 0644 deploy/quadlet/creations.network /etc/containers/systemd/
+sudo systemctl daemon-reload
+sudo systemctl enable --now creations-web.service
+sudo systemctl restart creations-web.service
+sudo systemctl reload apache2
+```
+
+The API requires PostgreSQL. It runs the setup script on startup to create tables and seed missing initial content and admin data. `ADMIN_USERNAME` and `ADMIN_PASSWORD` create the first account only. Changing those values later does not change an existing account in PostgreSQL.
+
+If the account was created with older credentials, rebuild and restart the API image after adding the `reset-admin` command, then run it once to set the account to the current values in `api.env`:
+
+```sh
+sudo podman exec creations-api npm run reset-admin
+```
+
+The command clears that account's existing sessions. It refuses to choose an account if the database contains more than one user.
 
 ## Operations
 
 ```sh
-sudo systemctl status creations-postgres creations-api creations-web
+sudo systemctl status apache2 creations-web creations-api creations-postgres
 sudo journalctl -u creations-api -f
 sudo podman ps
 ```
 
-Rebuild after an update, then restart the affected units:
+After an update, rebuild the images, then restart the API and web services:
 
 ```sh
 sudo podman build -f Containerfile --target api -t localhost/creations-api:latest .
 sudo podman build -f Containerfile --target web -t localhost/creations-web:latest .
+sudo install -m 0644 deploy/quadlet/creations-api.container /etc/containers/systemd/
+sudo install -m 0644 deploy/quadlet/creations-web.container /etc/containers/systemd/
+sudo systemctl daemon-reload
 sudo systemctl restart creations-api.service creations-web.service
+sudo systemctl reload apache2
 ```
 
-The database is stored in the named `creations-db` volume. Back it up before removing that volume.
+Back up `/srv/containers/data/creations-of-mine/assets` and `/srv/containers/data/creations-of-mine/postgres` before maintenance.

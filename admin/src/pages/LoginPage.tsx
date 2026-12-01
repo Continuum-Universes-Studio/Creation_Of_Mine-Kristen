@@ -6,7 +6,7 @@ type LoginPageProps = {
 };
 
 export default function LoginPage({ onSignedIn }: LoginPageProps) {
-  const [username, setUsername] = useState("greatmom");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
@@ -33,7 +33,7 @@ export default function LoginPage({ onSignedIn }: LoginPageProps) {
         <p className="notice">Sign in to edit the site. This desk stays on this computer.</p>
         <label>
           Name
-          <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+          <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required />
         </label>
         <label>
           Password

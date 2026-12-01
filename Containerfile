@@ -13,10 +13,18 @@ WORKDIR /site/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+COPY admin/ /site/admin/
 COPY css/ /site/css/
 COPY assets/ /site/assets/
-RUN mkdir -p public/assets && cp -a /site/assets/. public/assets/ && npm run build
+RUN ln -s /site/frontend/node_modules /site/node_modules \
+    && mkdir -p public/assets \
+    && cp -a /site/assets/. public/assets/ \
+    && npm run build
 
-FROM caddy:2-alpine AS web
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
-COPY --from=web-build /site/frontend/dist/ /srv/
+FROM node:22-alpine AS web
+WORKDIR /site
+COPY --from=web-build /site/frontend/dist/ /site/dist/
+COPY deploy/web/server.mjs /site/server.mjs
+ENV HOST=0.0.0.0 PORT=5173
+EXPOSE 5173
+CMD ["node", "/site/server.mjs"]

@@ -7,9 +7,11 @@ Requires=creations-postgres.service
 ContainerName=creations-api
 Image=localhost/creations-api:latest
 Network=creations.network
-EnvironmentFile=/etc/creations/creations.env
+PublishPort=127.0.0.1:8181:8181
+EnvironmentFile=/etc/secrets.d/creations-of-mine/api.env
 Environment=HOST=0.0.0.0
 Environment=PORT=8181
+Volume=/srv/containers/data/creations-of-mine/assets:/app/assets:z
 HealthCmd=node -e "fetch('http://127.0.0.1:8181/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 HealthInterval=30s
 HealthTimeout=5s

@@ -1,5 +1,5 @@
 [Unit]
-Description=Creations website
+Description=Creations website frontend
 After=creations-api.service
 Requires=creations-api.service
 
@@ -7,7 +7,8 @@ Requires=creations-api.service
 ContainerName=creations-web
 Image=localhost/creations-web:latest
 Network=creations.network
-PublishPort=80:80
+PublishPort=127.0.0.1:5173:5173
+Volume=/srv/containers/data/creations-of-mine/assets:/site/data/assets:z
 
 [Service]
 Restart=always
