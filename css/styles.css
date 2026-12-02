@@ -1,5 +1,5 @@
 :root {
-  --paper: #f7f3ea;
+  --paper: #f4e0e0;
   --paper-2: #fbf8f2;
   --cream: #fffdf8;
   --ink: #3a4034;
@@ -65,7 +65,7 @@ main { position: relative; }
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(247, 243, 234, 0.78);
+  background: rgba(255, 207, 205, 0.741);
   backdrop-filter: blur(16px);
 }
 .header-inner {
@@ -110,7 +110,7 @@ main { position: relative; }
 }
 .nav-arc path {
   fill: none;
-  stroke: #e7b7ae;
+  stroke: #e5a094;
   stroke-width: 1.5;
   stroke-linecap: round;
   opacity: 0;
